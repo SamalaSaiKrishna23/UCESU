@@ -42,3 +42,23 @@ export function Calendar() {
     </Card>
   );
 }
+
+export function MyResults() {
+  const { data: d, err } = useLoad(() => api('/student/results'));
+  if (err) return <p className="text-red-600">{err}</p>;
+  if (!d) return <p>Loading…</p>;
+  if (!d.exams.length) return <Card><p className="text-sm text-slate-500">No results have been posted yet.</p></Card>;
+  const badge = (ok) => <span className={`px-2 py-0.5 rounded text-xs text-white ${ok ? 'bg-emerald-600' : 'bg-red-600'}`}>{ok ? 'Pass' : 'Fail'}</span>;
+  return (
+    <div className="space-y-4">
+      {d.exams.map((e) => (
+        <Card key={e.exam} title={e.exam}>
+          <p className="text-sm mb-3">Total <b>{e.total}/{e.maxTotal}</b> · <b>{e.pct}%</b> {badge(e.passed)}</p>
+          <Table rows={e.subjects} cols={[['Subject', (r) => `${r.code} · ${r.name}`], ['Marks', (r) => `${r.marks}/${r.maxMarks}`],
+            ['%', (r) => r.pct + '%'], ['Result', (r) => badge(r.passed)]]} />
+        </Card>
+      ))}
+      <p className="text-xs text-slate-500">A subject is passed at {d.passPercent}% or above.</p>
+    </div>
+  );
+}
