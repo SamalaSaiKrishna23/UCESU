@@ -13,9 +13,6 @@ app.set('trust proxy', 1);
 app.use(helmet(), cors({ origin: process.env.CLIENT_URL || 'https://satavahana-university.vercel.app' }), express.json({ limit: '100kb' }));
 app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, message: { error: 'Too many login attempts. Try again later.' } }));
 app.get('/health', (req, res) => res.send('ok'));
-app.get('/', (req, res) => {
-  res.send('Satavahana University Backend is running!');
-});
 
 app.use('/api/public', require('./routes/public'));
 app.use('/api/notices', require('./routes/notices'));
