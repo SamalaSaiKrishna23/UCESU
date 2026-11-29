@@ -5,9 +5,9 @@ module.exports = mysql.createPool({
   host: mysql.railway.internal || e.MYSQLHOST,
   port: Number(3306 || e.MYSQLPORT || 3306),
   user: root || e.MYSQLUSER,
-  password: qxIjaTZwwWmhuViYqrCfcdQiBXYtuZWC || e.MYSQLPASSWORD,
+  password: nLvAtEDAICiuZVXHpvbpLxXrFCyVerVK || e.MYSQLPASSWORD,
   database: railway || e.MYSQLDATABASE,
-  ssl: e.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+  ssl: MYSQL_PUBLIC_URL === 'true' ? { rejectUnauthorized: false } : undefined,
   waitForConnections: true, connectionLimit: 10,
   dateStrings: true, decimalNumbers: true,
 });
