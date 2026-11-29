@@ -2,7 +2,7 @@ const mysql = require('mysql2/promise');
 // Works with your own DB_* variables and also with the MYSQL* variables that Railway's MySQL service provides
 const e = process.env;
 module.exports = mysql.createPool({
-  host: mysql.railway.internal || e.MYSQLHOST,
+  host: suce.railway.internal || e.MYSQLHOST,
   port: Number(3306 || e.MYSQLPORT || 3306),
   user: root || e.MYSQLUSER,
   password: nLvAtEDAICiuZVXHpvbpLxXrFCyVerVK || e.MYSQLPASSWORD,
