@@ -20,4 +20,5 @@ const pad = (n) => String(n).padStart(2, '0');
 const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => fmt(new Date());
 const THRESHOLD = Number(process.env.ATTENDANCE_THRESHOLD || 75);
-module.exports = { err, tx, nextUserId, genPassword, fmt, today, THRESHOLD };
+const PASS_PERCENT = Number(process.env.PASS_PERCENT || 40); // a subject is passed at or above this %
+module.exports = { err, tx, nextUserId, genPassword, fmt, today, THRESHOLD, PASS_PERCENT };

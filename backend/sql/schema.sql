@@ -1,7 +1,7 @@
 CREATE DATABASE IF NOT EXISTS attendance_db CHARACTER SET utf8mb4;
 USE attendance_db;
 SET FOREIGN_KEY_CHECKS=0;
-DROP TABLE IF EXISTS attendance, class_assignments, subjects, students, faculty, users, departments;
+DROP TABLE IF EXISTS results, notices, attendance, class_assignments, subjects, students, faculty, users, departments;
 SET FOREIGN_KEY_CHECKS=1;
 
 CREATE TABLE departments (
@@ -83,3 +83,31 @@ CREATE TABLE attendance (
   INDEX idx_att_marker_date (marked_by, date)
 );
 
+
+CREATE TABLE notices (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(150) NOT NULL,
+  body TEXT NOT NULL,
+  audience ENUM('all','student','faculty') NOT NULL DEFAULT 'all',
+  created_by INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_notices_created (created_at)
+);
+
+CREATE TABLE results (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  subject_id INT NOT NULL,
+  exam VARCHAR(30) NOT NULL,
+  marks DECIMAL(6,2) NOT NULL,
+  max_marks DECIMAL(6,2) NOT NULL DEFAULT 100,
+  posted_by INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_result (student_id, subject_id, exam),
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
+  FOREIGN KEY (posted_by) REFERENCES faculty(id) ON DELETE SET NULL,
+  INDEX idx_results_exam (exam)
+);

@@ -64,4 +64,33 @@ router.get('/report', wrap(async (req, res) => {
     [a.subject_id, a.department_id, a.year, a.section]);
   res.json(req.query.lowOnly ? rows.filter((r) => r.pct !== null && r.pct < THRESHOLD) : rows);
 }));
+
+// ---------- Results (faculty post marks for their own classes) ----------
+router.get('/results', wrap(async (req, res) => {
+  const a = await getAssignment(req.fid, req.query.assignmentId);
+  const exam = String(req.query.exam || '').trim();
+  if (!exam) throw err(400, 'exam is required');
+  const [rows] = await db.query(`SELECT s.id studentId, u.user_id userId, u.name, r.marks, r.max_marks maxMarks
+    FROM students s JOIN users u ON u.id=s.user_id
+    LEFT JOIN results r ON r.student_id=s.id AND r.subject_id=? AND r.exam=?
+    WHERE u.is_active AND s.department_id=? AND s.year=? AND s.section=? ORDER BY s.roll_no, u.user_id`,
+    [a.subject_id, exam, a.department_id, a.year, a.section]);
+  res.json(rows.map((r) => ({ ...r, marks: r.marks == null ? null : Number(r.marks), maxMarks: r.maxMarks == null ? null : Number(r.maxMarks) })));
+}));
+
+router.post('/results', validate(z.object({
+  assignmentId: z.number().int(), exam: z.string().trim().min(2).max(30), maxMarks: z.number().min(1).max(1000),
+  records: z.array(z.object({ studentId: z.number().int(), marks: z.number().min(0) })).min(1).max(300) })),
+  wrap(async (req, res) => {
+    const b = req.body;
+    const a = await getAssignment(req.fid, b.assignmentId);
+    const [ids] = await db.query(`SELECT s.id ${rosterSql}`, [a.department_id, a.year, a.section]);
+    const valid = new Set(ids.map((r) => r.id));
+    if (b.records.some((r) => !valid.has(r.studentId))) throw err(400, 'Record contains a student outside this class');
+    if (b.records.some((r) => r.marks > b.maxMarks)) throw err(400, 'Marks cannot be more than the maximum marks');
+    await db.query(`INSERT INTO results(student_id, subject_id, exam, marks, max_marks, posted_by) VALUES ?
+      ON DUPLICATE KEY UPDATE marks=VALUES(marks), max_marks=VALUES(max_marks), posted_by=VALUES(posted_by)`,
+      [b.records.map((r) => [r.studentId, a.subject_id, b.exam, r.marks, b.maxMarks, req.fid])]);
+    res.json({ message: 'Results posted', count: b.records.length });
+  }));
 module.exports = router;

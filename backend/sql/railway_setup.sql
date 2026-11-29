@@ -1,0 +1,107 @@
+-- Used automatically on server start (src/initDb.js). Safe to run many times.
+CREATE TABLE IF NOT EXISTS departments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(10) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id VARCHAR(30) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(120) UNIQUE,
+  password_hash VARCHAR(100) NOT NULL,
+  role ENUM('admin','faculty','student') NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  must_change_password TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_users_role (role)
+);
+CREATE TABLE IF NOT EXISTS students (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL UNIQUE,
+  department_id INT NOT NULL,
+  year TINYINT NOT NULL,
+  semester TINYINT NOT NULL,
+  section VARCHAR(5) NOT NULL,
+  roll_no VARCHAR(30),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (department_id) REFERENCES departments(id),
+  INDEX idx_students_class (department_id, year, section)
+);
+CREATE TABLE IF NOT EXISTS faculty (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL UNIQUE,
+  department_id INT NOT NULL,
+  designation VARCHAR(60), 
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (department_id) REFERENCES departments(id)
+);
+CREATE TABLE IF NOT EXISTS subjects (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(20) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  department_id INT NOT NULL,
+  year TINYINT NOT NULL,
+  semester TINYINT NOT NULL,
+  FOREIGN KEY (department_id) REFERENCES departments(id)
+);
+CREATE TABLE IF NOT EXISTS class_assignments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  faculty_id INT NOT NULL,
+  subject_id INT NOT NULL,
+  department_id INT NOT NULL,
+  year TINYINT NOT NULL,
+  section VARCHAR(5) NOT NULL,
+  UNIQUE KEY uq_assignment (subject_id, department_id, year, section),
+  FOREIGN KEY (faculty_id) REFERENCES faculty(id) ON DELETE CASCADE,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
+  FOREIGN KEY (department_id) REFERENCES departments(id),
+  INDEX idx_assign_faculty (faculty_id)
+);
+CREATE TABLE IF NOT EXISTS attendance (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  subject_id INT NOT NULL,
+  date DATE NOT NULL,
+  period TINYINT NOT NULL DEFAULT 1,
+  status ENUM('Present','Absent','Leave') NOT NULL,
+  marked_by INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_attendance (student_id, subject_id, date, period),
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
+  FOREIGN KEY (marked_by) REFERENCES faculty(id) ON DELETE SET NULL,
+  INDEX idx_att_date (date),
+  INDEX idx_att_subject_date (subject_id, date),
+  INDEX idx_att_marker_date (marked_by, date)
+);
+
+
+CREATE TABLE IF NOT EXISTS notices (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(150) NOT NULL,
+  body TEXT NOT NULL,
+  audience ENUM('all','student','faculty') NOT NULL DEFAULT 'all',
+  created_by INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_notices_created (created_at)
+);
+
+CREATE TABLE IF NOT EXISTS results (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  subject_id INT NOT NULL,
+  exam VARCHAR(30) NOT NULL,
+  marks DECIMAL(6,2) NOT NULL,
+  max_marks DECIMAL(6,2) NOT NULL DEFAULT 100,
+  posted_by INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_result (student_id, subject_id, exam),
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
+  FOREIGN KEY (posted_by) REFERENCES faculty(id) ON DELETE SET NULL,
+  INDEX idx_results_exam (exam)
+);

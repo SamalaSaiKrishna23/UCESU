@@ -2,37 +2,12 @@ import { useState, useEffect } from 'react';
 import { api } from './api';
 import { COLLEGE } from './config';
 import { Card, Btn, Field, fail } from './ui';
-import { Dashboard, People, Setup } from './pages/Admin';
-import { Mark, Reports } from './pages/Faculty';
-import { Summary, Calendar } from './pages/Student';
-
-function Header() {
-  return (
-    <header className="bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-3">
-      <img src={COLLEGE.logo} alt="College logo" style={{ width: "60px", height: "60px", objectFit: "contain",display: "block" }} />
-      <div>
-        <h1 className="text-lg font-bold text-slate-800 leading-tight">{COLLEGE.name}</h1>
-        <p className="text-xs text-slate-500">{COLLEGE.tagline}</p>
-      </div>
-    </header>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className="bg-slate-900 text-slate-300 text-sm px-4 py-5">
-      <div className="grid gap-3 md:grid-cols-3">
-        <div><p className="font-semibold text-white">{COLLEGE.name}</p><p>{COLLEGE.address}</p></div>
-        <div><p>Email: {COLLEGE.email}</p><p>Phone: {COLLEGE.phone}</p></div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <a href={COLLEGE.website} target="_blank" rel="noreferrer" className="underline">Website</a>
-          {(COLLEGE.links || []).map((l) => <a key={l.label} href={l.url} target="_blank" rel="noreferrer" className="underline">{l.label}</a>)}
-        </div>
-      </div>
-      <p className="text-xs text-slate-500 mt-3">© {new Date().getFullYear()} {COLLEGE.name}. All rights reserved.</p>
-    </footer>
-  );
-}
+import { Header, Footer } from './Layout';
+import { Home } from './pages/Home';
+import { NoticeBar } from './Notices';
+import { Dashboard, Setup, Notices, ResultsReport } from './pages/Admin';
+import { Mark, Reports, PostResults } from './pages/Faculty';
+import { Summary, Calendar, MyResults } from './pages/Student';
 
 function ChangePassword({ forced, onDone }) {
   const [f, setF] = useState({ currentPassword: '', newPassword: '' });
@@ -51,19 +26,27 @@ function ChangePassword({ forced, onDone }) {
   );
 }
 
-function Login({ onLogin }) {
+const ROLES = {
+  student: { title: 'Student Login', idLabel: 'Roll No' },
+  faculty: { title: 'Faculty Login', idLabel: 'Faculty ID' },
+  admin: { title: 'Admin Login', idLabel: 'Admin ID' },
+};
+
+// The role now comes from the home page menu (prop), so this screen only shows the form
+function Login({ role, onBack, onLogin }) {
   const [f, setF] = useState({ userId: '', password: '' }), [err, setErr] = useState('');
   const submit = async (e) => {
     e.preventDefault(); setErr('');
-    try { const r = await api('/auth/login', { method: 'POST', body: f }); localStorage.setItem('token', r.token); onLogin(r.user); } catch (x) { setErr(x.message); }
+    try { const r = await api('/auth/login', { method: 'POST', body: { ...f, role } }); localStorage.setItem('token', r.token); onLogin(r.user); } catch (x) { setErr(x.message); }
   };
   return (
     <div className="min-h-screen flex flex-col bg-slate-100">
       <Header />
       <div className="flex-1 grid place-items-center p-4">
         <form onSubmit={submit} className="bg-white rounded-2xl shadow p-6 w-full max-w-sm space-y-4">
-          <h2 className="text-xl font-bold text-slate-800">Sign in</h2>
-          <Field label="User ID" required value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} />
+          <button type="button" onClick={onBack} className="text-sm text-slate-500 hover:text-slate-800">← Back to home</button>
+          <h2 className="text-xl font-bold text-slate-800">{ROLES[role].title}</h2>
+          <Field label={ROLES[role].idLabel} required autoFocus value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })} />
           <Field label="Password" type="password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
           {err && <p className="text-sm text-red-600">{err}</p>}
           <Btn className="w-full">Sign in</Btn>
@@ -75,21 +58,23 @@ function Login({ onLogin }) {
 }
 
 const NAV = {
-  admin: [['Dashboard', <Dashboard key="d" />], ['Students', <People key="s" kind="students" />], ['Faculty', <People key="f" kind="faculty" />], ['Setup', <Setup key="u" />]],
-  faculty: [['Mark attendance', <Mark key="m" />], ['Reports', <Reports key="r" />]],
-  student: [['My attendance', <Summary key="a" />], ['Calendar', <Calendar key="c" />]],
+  admin: [['Dashboard', <Dashboard key="d" />], ['Results', <ResultsReport key="x" />], ['Setup', <Setup key="u" />], ['Notices', <Notices key="n" />]],
+  faculty: [['Mark attendance', <Mark key="m" />], ['Reports', <Reports key="r" />], ['Post results', <PostResults key="pr" />]],
+  student: [['My attendance', <Summary key="a" />], ['Calendar', <Calendar key="c" />], ['My results', <MyResults key="mr" />]],
 };
 
 export default function App() {
-  const [user, setUser] = useState(null), [ready, setReady] = useState(false), [tab, setTab] = useState(0);
+  const [user, setUser] = useState(null), [ready, setReady] = useState(false), [tab, setTab] = useState(0), [loginRole, setLoginRole] = useState(null);
   useEffect(() => { document.title = COLLEGE.name; }, []);
   useEffect(() => {
     if (!localStorage.getItem('token')) return setReady(true);
     api('/auth/me').then(setUser).catch(() => localStorage.removeItem('token')).finally(() => setReady(true));
   }, []);
   if (!ready) return null;
-  if (!user) return <Login onLogin={setUser} />;
-  const logout = () => { localStorage.removeItem('token'); setUser(null); setTab(0); };
+  if (!user) return loginRole
+    ? <Login role={loginRole} onBack={() => setLoginRole(null)} onLogin={setUser} />
+    : <Home onPick={setLoginRole} />;
+  const logout = () => { localStorage.removeItem('token'); setUser(null); setTab(0); setLoginRole(null); };
   const pages = [...NAV[user.role], ['Password', <ChangePassword key="p" />]];
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -105,6 +90,7 @@ export default function App() {
             <div><h2 className="font-semibold text-slate-800">{user.name}</h2><p className="text-xs text-slate-500">{user.userId} · {user.role}</p></div>
             <Btn color="slate" onClick={logout}>Logout</Btn>
           </div>
+          {user.role !== 'admin' && !user.mustChangePassword && <NoticeBar />}
           {user.mustChangePassword
             ? <ChangePassword forced onDone={() => setUser({ ...user, mustChangePassword: false })} />
             : pages[tab][1]}

@@ -11,11 +11,11 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 const app = express();
 app.set('trust proxy', 1);
 app.use(helmet(), cors({ origin: process.env.CLIENT_URL || 'https://satavahana-university.vercel.app' }), express.json({ limit: '100kb' }));
-app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, message: { error: 'Too many login attempts. Try again later.' } }));
-app.get('/', (req, res) => {
-  res.send('Satavahana University Backend is running!');
-});
+app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, message: { error: 'Too many login attempts. Try again later.' } }));
+app.get('/health', (req, res) => res.send('ok'));
 
+app.use('/api/public', require('./routes/public'));
+app.use('/api/notices', require('./routes/notices'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/faculty', require('./routes/faculty'));
@@ -32,6 +32,6 @@ app.use((e, req, res, next) => { // eslint-disable-line
 });
 const PORT = process.env.PORT || 4000;
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server running on port ${PORT}`);
-});
+require('./initDb')()
+  .then(() => app.listen(PORT, '0.0.0.0', () => console.log(`Server running on port ${PORT}`)))
+  .catch((e) => { console.error('Database setup failed:', e.message); process.exit(1); });
